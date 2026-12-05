@@ -329,7 +329,6 @@ class JwtConnection(BaseConnection):
             deserializer,
         )
         self._auth = auth
-        self._expire_leeway: int = 0
         self._token: Optional[JwtToken] = token
         self._auth_header: Optional[str] = None
         self.token = self._token
@@ -426,12 +425,8 @@ class JwtConnection(BaseConnection):
         self.compress_request(request)
 
         resp = await self.process_request(request)
-        if (
-            resp.status_code == HTTP_UNAUTHORIZED
-            and self._token is not None
-            and self._token.needs_refresh(self._expire_leeway)
-        ):
-            # If the token has expired, refresh it and retry the request
+        if resp.status_code == HTTP_UNAUTHORIZED and self._auth is not None:
+            # Only connections with credentials can renew a rejected token.
             await self.refresh_token()
             request.headers["authorization"] = self._auth_header
             resp = await self.process_request(request)
