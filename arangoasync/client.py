@@ -167,15 +167,14 @@ class ArangoClient:
                     Credentials in `auth` allow token acquisition and renewal,
                     including when an initial `token` is provided. Without a token,
                     acquisition happens on the first request. After HTTP 401,
-                    a locally expired token triggers renewal and one replay.
-                    Keep client and server clocks synchronized.
+                    retained credentials allow renewal and one replay.
                 - "superuser": Superuser JWT authentication.
                     The `token` parameter is required. The `auth` parameter is ignored.
             auth (Auth | str | None): Login information (username and password) or
                 access token. A string is used as the password with an empty username.
             token (JwtToken | None): Initial JWT token. With `auth_method="jwt"`,
                 provide `auth` as well to allow renewal. Without credentials,
-                a 401 after local expiration raises `JWTRefreshError`.
+                rejected tokens are not renewed and requests are not retried.
             verify (bool): Verify the connection by sending a test request.
                 For JWT authentication without an initial token, this also triggers
                 acquisition before returning the database wrapper.

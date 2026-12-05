@@ -168,21 +168,49 @@ async def test_JwtConnection_no_auth(client_session, url, sys_db_name):
 
 
 @pytest.mark.asyncio
-async def test_JwtConnection_invalid_token(client_session, url, sys_db_name):
+@pytest.mark.parametrize(
+    "expired, with_auth", [(False, False), (True, False), (False, True)]
+)
+async def test_JwtConnection_invalid_token(
+    client_session, url, sys_db_name, root, password, expired, with_auth
+):
     client = AioHTTPClient()
     session = client_session(client, url)
     resolver = DefaultHostResolver(1)
 
-    invalid_token = JwtToken.generate_token("invalid token")
+    issued_at = int(time.time()) - 120 if expired else int(time.time())
+    encoded_token = jwt.encode(
+        {
+            "iat": issued_at,
+            "exp": issued_at + 60,
+            "iss": "arangodb",
+            "server_id": "client",
+        },
+        key="invalid token",
+        algorithm="HS256",
+    )
+    # Accept an expired token locally so its rejection is handled by the server.
+    with patch("jwt.api_jwt.datetime") as clock:
+        clock.now.return_value = datetime.fromtimestamp(issued_at, timezone.utc)
+        invalid_token = JwtToken(encoded_token)
     connection = JwtConnection(
         sessions=[session],
         host_resolver=resolver,
         http_client=client,
         db_name=sys_db_name,
         token=invalid_token,
+        auth=Auth(username=root, password=password) if with_auth else None,
     )
-    with pytest.raises(ServerConnectionError):
-        await connection.ping()
+    if with_auth:
+        # The token should be renewed automatically.
+        assert await connection.ping() == 200
+        assert connection.token.token != invalid_token.token
+    else:
+        with pytest.raises(ServerConnectionError) as err:
+            await connection.ping()
+        assert err.value.http_code == 401
+        assert err.value.error_code == 11
+        assert connection.token is invalid_token
 
 
 @pytest.mark.asyncio

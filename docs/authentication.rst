@@ -51,8 +51,8 @@ uses the supplied token initially and retains credentials for renewal.
 For each database request, the renewal policy is:
 
 1. Send the request with the current token.
-2. If the response has HTTP status 401 and the token is past its locally
-   recorded expiration, obtain a replacement using the retained credentials.
+2. If the response has HTTP status 401, obtain a replacement using the
+   retained credentials.
 3. Retry the original request once with the replacement token. A second
    rejection is returned to the operation's response handler without another
    renewal or replay.
@@ -63,7 +63,6 @@ propagates. Authentication failures during acquisition raise
 
 The ArangoDB error code is not checked; other responses do not trigger renewal.
 There is no proactive renewal or Basic authentication fallback.
-Keep client and server clocks synchronized for local expiration checks.
 
 .. code-block:: python
 
@@ -83,9 +82,9 @@ Tokens without renewal credentials
 
 Provide ``token`` without ``auth`` when the application supplies replacements.
 Pass a :class:`arangoasync.auth.JwtToken`; constructing one with an expired token
-raises ``jwt.exceptions.ExpiredSignatureError``. A token-only connection receiving
-HTTP 401 after local expiry currently raises
-:class:`arangoasync.exceptions.JWTRefreshError` because it lacks renewal credentials.
+raises ``jwt.exceptions.ExpiredSignatureError``. If the server rejects a token,
+the driver does not renew it or retry the request. The rejection is returned to
+the operation's response handler.
 
 Replace tokens through ``db.connection.token``. Existing wrappers sharing that
 connection use the replacement on subsequent requests; separate ``client.db()``
