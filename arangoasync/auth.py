@@ -37,8 +37,7 @@ class JwtToken:
     """
 
     def __init__(self, token: str) -> None:
-        self._token = token
-        self._validate()
+        self._validate(token)
 
     @staticmethod
     def generate_token(
@@ -84,8 +83,7 @@ class JwtToken:
         Raises:
             jwt.exceptions.ExpiredSignatureError: If the token expired.
         """
-        self._token = token
-        self._validate()
+        self._validate(token)
 
     def needs_refresh(self, leeway: int = 0) -> bool:
         """Check if the token needs to be refreshed.
@@ -100,13 +98,13 @@ class JwtToken:
         refresh: bool = int(time.time()) > self._token_exp - leeway
         return refresh
 
-    def _validate(self) -> None:
-        """Validate the token."""
-        if type(self._token) is not str:
+    def _validate(self, token: str) -> None:
+        """Validate a replacement before updating the token state."""
+        if type(token) is not str:
             raise TypeError("Token must be str")
 
         jwt_payload = jwt.decode(
-            self._token,
+            token,
             issuer="arangodb",
             algorithms=["HS256"],
             options={
@@ -118,4 +116,5 @@ class JwtToken:
             },  # type: ignore[arg-type]
         )
 
+        self._token = token
         self._token_exp = jwt_payload["exp"]

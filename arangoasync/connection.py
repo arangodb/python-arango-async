@@ -330,8 +330,6 @@ class JwtConnection(BaseConnection):
         )
         self._auth = auth
         self._token: Optional[JwtToken] = token
-        self._auth_header: Optional[str] = None
-        self.token = self._token
 
         if self._token is None and self._auth is None:
             raise ValueError("Either token or auth must be provided.")
@@ -355,7 +353,10 @@ class JwtConnection(BaseConnection):
                 refreshed on the next request, if auth information is provided.
         """
         self._token = token
-        self._auth_header = f"bearer {self._token.token}" if self._token else None
+
+    @property
+    def _auth_header(self) -> Optional[str]:
+        return f"bearer {self._token.token}" if self._token is not None else None
 
     async def refresh_token(self) -> None:
         """Refresh the JWT token.
@@ -470,8 +471,6 @@ class JwtSuperuserConnection(BaseConnection):
             deserializer,
         )
         self._token: Optional[JwtToken] = token
-        self._auth_header: Optional[str] = None
-        self.token = self._token
 
     @property
     def token(self) -> Optional[JwtToken]:
@@ -492,7 +491,10 @@ class JwtSuperuserConnection(BaseConnection):
                 refreshed on the next request, if auth information is provided.
         """
         self._token = token
-        self._auth_header = f"bearer {self._token.token}" if self._token else None
+
+    @property
+    def _auth_header(self) -> Optional[str]:
+        return f"bearer {self._token.token}" if self._token is not None else None
 
     async def send_request(self, request: Request) -> Response:
         """Send an HTTP request to the ArangoDB server.

@@ -88,7 +88,9 @@ the operation's response handler.
 
 Replace tokens through ``db.connection.token``. Existing wrappers sharing that
 connection use the replacement on subsequent requests; separate ``client.db()``
-calls remain independent.
+calls remain independent. Updating the existing ``JwtToken.token`` string also
+applies to subsequent requests. If replacement validation fails, the token
+retains its previous value and expiration.
 
 .. code-block:: python
 
