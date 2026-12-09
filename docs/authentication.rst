@@ -51,8 +51,8 @@ uses the supplied token initially and retains credentials for renewal.
 For each database request, the renewal policy is:
 
 1. Send the request with the current token.
-2. If the response has HTTP status 401, obtain a replacement using the
-   retained credentials.
+2. If the response has HTTP status 401, reuse a newer token if available;
+   otherwise obtain a replacement using the retained credentials.
 3. Retry the original request once with the replacement token. A second
    rejection is returned to the operation's response handler without another
    renewal or replay.
@@ -60,6 +60,10 @@ For each database request, the renewal policy is:
 If acquisition fails, the original request is not replayed and the error
 propagates. Authentication failures during acquisition raise
 :class:`arangoasync.exceptions.JWTRefreshError`.
+
+Concurrent callers on the same event loop share acquisition and its outcome.
+If your application sets a token while the driver is waiting for a new one,
+the driver keeps yours. Separate connections acquire independently.
 
 The ArangoDB error code is not checked; other responses do not trigger renewal.
 There is no proactive renewal or Basic authentication fallback.
@@ -86,11 +90,9 @@ raises ``jwt.exceptions.ExpiredSignatureError``. If the server rejects a token,
 the driver does not renew it or retry the request. The rejection is returned to
 the operation's response handler.
 
-Replace tokens through ``db.connection.token``. Existing wrappers sharing that
-connection use the replacement on subsequent requests; separate ``client.db()``
-calls remain independent. Updating the existing ``JwtToken.token`` string also
-applies to subsequent requests. If replacement validation fails, the token
-retains its previous value and expiration.
+Replace tokens through ``db.connection.token``. The ``JwtToken.token`` property is
+read-only. Use ``db.connection.token = JwtToken(encoded_token)`` instead. If
+constructing the replacement fails validation, the connection keeps its existing token.
 
 .. code-block:: python
 
