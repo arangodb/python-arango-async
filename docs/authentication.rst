@@ -118,7 +118,7 @@ Within a client context, generate a token using the server's JWT secret:
 
 .. code-block:: python
 
-    token = JwtToken.generate_token("secret")
+    token = JwtToken.generate_token("test-jwt-secret-0123456789abcdef")
     db = await client.db(
         "test", auth_method="superuser", token=token, verify=True
     )
