@@ -26,19 +26,35 @@ class Auth:
 
 
 class JwtToken:
-    """JWT token.
+    """JWT token with a read-only token string.
 
     Args:
         token (str): JWT token.
 
     Raises:
-        TypeError: If the token type is not str or bytes.
+        TypeError: If the token type is not str.
         jwt.exceptions.ExpiredSignatureError: If the token expired.
     """
 
     def __init__(self, token: str) -> None:
+        if type(token) is not str:
+            raise TypeError("Token must be str")
+
+        jwt_payload = jwt.decode(
+            token,
+            issuer="arangodb",
+            algorithms=["HS256"],
+            options={
+                "require_exp": True,
+                "require_iat": True,
+                "verify_iat": True,
+                "verify_exp": True,
+                "verify_signature": False,
+            },  # type: ignore[arg-type]
+        )
+
+        self._token_exp = jwt_payload["exp"]
         self._token = token
-        self._validate()
 
     @staticmethod
     def generate_token(
@@ -74,18 +90,8 @@ class JwtToken:
 
     @property
     def token(self) -> str:
-        """Get token."""
+        """Get the read-only token string."""
         return self._token
-
-    @token.setter
-    def token(self, token: str) -> None:
-        """Set token.
-
-        Raises:
-            jwt.exceptions.ExpiredSignatureError: If the token expired.
-        """
-        self._token = token
-        self._validate()
 
     def needs_refresh(self, leeway: int = 0) -> bool:
         """Check if the token needs to be refreshed.
@@ -99,23 +105,3 @@ class JwtToken:
         """
         refresh: bool = int(time.time()) > self._token_exp - leeway
         return refresh
-
-    def _validate(self) -> None:
-        """Validate the token."""
-        if type(self._token) is not str:
-            raise TypeError("Token must be str")
-
-        jwt_payload = jwt.decode(
-            self._token,
-            issuer="arangodb",
-            algorithms=["HS256"],
-            options={
-                "require_exp": True,
-                "require_iat": True,
-                "verify_iat": True,
-                "verify_exp": True,
-                "verify_signature": False,
-            },  # type: ignore[arg-type]
-        )
-
-        self._token_exp = jwt_payload["exp"]

@@ -301,6 +301,51 @@ async def test_JwtConnection_expired_token_recovery(
     assert not connection.token.needs_refresh()
 
 
+def test_JwtToken_token_is_read_only():
+    token = JwtToken.generate_token("test-jwt-token-replacement-secret")
+    original_token = token.token
+
+    with pytest.raises(AttributeError):
+        token.token = "another token"
+
+    assert token.token == original_token
+    assert not token.needs_refresh()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("connection_class", [JwtConnection, JwtSuperuserConnection])
+async def test_JwtConnection_token_replacement(
+    client_session, url, sys_db_name, token, connection_class
+):
+    client = AioHTTPClient()
+    session = client_session(client, url)
+    connection = connection_class(
+        sessions=[session],
+        host_resolver=DefaultHostResolver(1),
+        http_client=client,
+        db_name=sys_db_name,
+        token=JwtToken.generate_token("invalid token"),
+    )
+
+    with pytest.raises(ServerConnectionError):
+        await connection.ping()
+
+    original_token = connection.token
+    issued_at = int(time.time()) - 120
+    expired_token = jwt.encode(
+        {"iat": issued_at, "exp": issued_at + 60, "iss": "arangodb"},
+        key="test-jwt-token-replacement-secret",
+        algorithm="HS256",
+    )
+    with pytest.raises(jwt.ExpiredSignatureError):
+        connection.token = JwtToken(expired_token)
+    assert connection.token is original_token
+
+    # Replacing the token must update authorization on subsequent requests.
+    connection.token = token
+    assert await connection.ping() == 200
+
+
 @pytest.mark.asyncio
 async def test_JwtSuperuserConnection_ping_success(
     client_session, url, sys_db_name, token

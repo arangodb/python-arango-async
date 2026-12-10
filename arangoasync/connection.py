@@ -6,8 +6,9 @@ __all__ = [
     "JwtSuperuserConnection",
 ]
 
+import asyncio
 from abc import ABC, abstractmethod
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 from jwt import ExpiredSignatureError
 
@@ -330,8 +331,10 @@ class JwtConnection(BaseConnection):
         )
         self._auth = auth
         self._token: Optional[JwtToken] = token
-        self._auth_header: Optional[str] = None
-        self.token = self._token
+        self._token_version = 0
+        self._refresh_task: Optional[asyncio.Task[None]] = None
+        self._refresh_task_version: Optional[int] = None
+        self._refresh_waiters: Dict[asyncio.Task[None], int] = {}
 
         if self._token is None and self._auth is None:
             raise ValueError("Either token or auth must be provided.")
@@ -355,14 +358,50 @@ class JwtConnection(BaseConnection):
                 refreshed on the next request, if auth information is provided.
         """
         self._token = token
-        self._auth_header = f"bearer {self._token.token}" if self._token else None
+        self._token_version += 1
+
+    @property
+    def _auth_header(self) -> Optional[str]:
+        return f"bearer {self._token.token}" if self._token is not None else None
 
     async def refresh_token(self) -> None:
-        """Refresh the JWT token.
+        """Refresh the JWT token (only for connections with credentials).
+
+        Concurrent callers share acquisition. If your application sets a token
+        while the driver is waiting for a new one, the driver keeps yours.
 
         Raises:
             JWTRefreshError: If the token can't be refreshed.
         """
+        version = self._token_version
+        while version == self._token_version:
+            # If there is no token refresh task, create one.
+            if self._refresh_task is None:
+                self._refresh_task_version = version
+                self._refresh_task = asyncio.create_task(self._acquire_token(version))
+
+            task = self._refresh_task
+            task_version = self._refresh_task_version
+            self._refresh_waiters[task] = self._refresh_waiters.get(task, 0) + 1
+            try:
+                # One canceled request must not cancel acquisition for other callers.
+                await asyncio.shield(task)
+            finally:
+                self._refresh_waiters[task] -= 1
+                last_waiter = self._refresh_waiters[task] == 0
+                if (task.done() or last_waiter) and self._refresh_task is task:
+                    self._refresh_task = None
+                    self._refresh_task_version = None
+                if last_waiter:
+                    # If nobody is waiting on this task, clean up.
+                    del self._refresh_waiters[task]
+                    if not task.done():
+                        task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+            if task_version == version:
+                return
+
+    async def _acquire_token(self, version: int) -> None:
         if self._auth is None:
             raise JWTRefreshError("Auth must be provided to refresh the token.")
 
@@ -386,6 +425,11 @@ class JwtConnection(BaseConnection):
             raise JWTRefreshError(str(e)) from e
         except ServerConnectionError as e:
             raise JWTRefreshError(str(e)) from e
+
+        # Prevent a fetch that finishes late from overwriting a token installed
+        # while it was waiting.
+        if version != self._token_version:
+            return
 
         if not resp.is_success:
             raise JWTRefreshError(
@@ -421,13 +465,16 @@ class JwtConnection(BaseConnection):
         if self._auth_header is None:
             raise AuthHeaderError("Failed to generate authorization header.")
 
+        version = self._token_version
         request.headers["authorization"] = self._auth_header
         self.compress_request(request)
 
         resp = await self.process_request(request)
         if resp.status_code == HTTP_UNAUTHORIZED and self._auth is not None:
-            # Only connections with credentials can renew a rejected token.
-            await self.refresh_token()
+            if version == self._token_version or self._auth_header is None:
+                await self.refresh_token()
+            if self._auth_header is None:
+                raise AuthHeaderError("Failed to generate authorization header.")
             request.headers["authorization"] = self._auth_header
             resp = await self.process_request(request)
         return resp
@@ -470,8 +517,6 @@ class JwtSuperuserConnection(BaseConnection):
             deserializer,
         )
         self._token: Optional[JwtToken] = token
-        self._auth_header: Optional[str] = None
-        self.token = self._token
 
     @property
     def token(self) -> Optional[JwtToken]:
@@ -492,7 +537,10 @@ class JwtSuperuserConnection(BaseConnection):
                 refreshed on the next request, if auth information is provided.
         """
         self._token = token
-        self._auth_header = f"bearer {self._token.token}" if self._token else None
+
+    @property
+    def _auth_header(self) -> Optional[str]:
+        return f"bearer {self._token.token}" if self._token is not None else None
 
     async def send_request(self, request: Request) -> Response:
         """Send an HTTP request to the ArangoDB server.
