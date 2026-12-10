@@ -301,19 +301,12 @@ async def test_JwtConnection_expired_token_recovery(
     assert not connection.token.needs_refresh()
 
 
-def test_JwtToken_failed_replacement_preserves_state():
-    secret = "test-jwt-token-replacement-secret"
-    token = JwtToken.generate_token(secret)
+def test_JwtToken_token_is_read_only():
+    token = JwtToken.generate_token("test-jwt-token-replacement-secret")
     original_token = token.token
-    issued_at = int(time.time()) - 120
-    expired_token = jwt.encode(
-        {"iat": issued_at, "exp": issued_at + 60, "iss": "arangodb"},
-        key=secret,
-        algorithm="HS256",
-    )
 
-    with pytest.raises(jwt.ExpiredSignatureError):
-        token.token = expired_token
+    with pytest.raises(AttributeError):
+        token.token = "another token"
 
     assert token.token == original_token
     assert not token.needs_refresh()
@@ -321,7 +314,7 @@ def test_JwtToken_failed_replacement_preserves_state():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("connection_class", [JwtConnection, JwtSuperuserConnection])
-async def test_JwtConnection_token_mutation(
+async def test_JwtConnection_token_replacement(
     client_session, url, sys_db_name, token, connection_class
 ):
     client = AioHTTPClient()
@@ -337,8 +330,19 @@ async def test_JwtConnection_token_mutation(
     with pytest.raises(ServerConnectionError):
         await connection.ping()
 
-    # Updating the token object must update authorization on subsequent requests.
-    connection.token.token = token.token
+    original_token = connection.token
+    issued_at = int(time.time()) - 120
+    expired_token = jwt.encode(
+        {"iat": issued_at, "exp": issued_at + 60, "iss": "arangodb"},
+        key="test-jwt-token-replacement-secret",
+        algorithm="HS256",
+    )
+    with pytest.raises(jwt.ExpiredSignatureError):
+        connection.token = JwtToken(expired_token)
+    assert connection.token is original_token
+
+    # Replacing the token must update authorization on subsequent requests.
+    connection.token = token
     assert await connection.ping() == 200
 
 
