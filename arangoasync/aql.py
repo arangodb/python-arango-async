@@ -37,6 +37,7 @@ from arangoasync.typings import (
     QueryProperties,
     QueryTrackingConfiguration,
 )
+from arangoasync.utils import encode_path_param
 
 
 class AQLQueryCache:
@@ -567,9 +568,10 @@ class AQL:
         References:
             - `kill-a-running-aql-query <https://docs.arango.ai/arangodb/stable/develop/http-api/queries/aql-queries/#kill-a-running-aql-query>`__
         """  # noqa: E501
+        encoded_query_id = encode_path_param(query_id)
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/query/{query_id}",
+            endpoint=f"/_api/query/{encoded_query_id}",
             params={"all": all_queries},
         )
 
@@ -784,9 +786,10 @@ class AQL:
         params: Json = dict()
         if group is not None:
             params["group"] = group
+        encoded_name = encode_path_param(name)
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/aqlfunction/{name}",
+            endpoint=f"/_api/aqlfunction/{encoded_name}",
             params=params,
         )
 

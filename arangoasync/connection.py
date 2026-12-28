@@ -36,6 +36,7 @@ from arangoasync.serialization import (
     Serializer,
 )
 from arangoasync.typings import Json, Jsons
+from arangoasync.utils import encode_path_param
 
 
 class BaseConnection(ABC):
@@ -64,7 +65,8 @@ class BaseConnection(ABC):
         deserializer: Optional[Deserializer[Json, Jsons]] = None,
     ) -> None:
         self._sessions = sessions
-        self._db_endpoint = f"/_db/{db_name}"
+        encoded_db_name = encode_path_param(db_name)
+        self._db_endpoint = f"/_db/{encoded_db_name}"
         self._host_resolver = host_resolver
         self._http_client = http_client
         self._db_name = db_name

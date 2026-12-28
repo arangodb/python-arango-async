@@ -28,6 +28,7 @@ from arangoasync.typings import (
     Params,
     VertexCollectionOptions,
 )
+from arangoasync.utils import encode_path_param
 
 T = TypeVar("T")  # Serializer type
 U = TypeVar("U")  # Deserializer loads
@@ -96,7 +97,8 @@ class Graph(Generic[T, U, V]):
         References:
             - `get-a-graph <https://docs.arango.ai/arangodb/stable/develop/http-api/graphs/named-graphs/#get-a-graph>`__
         """  # noqa: E501
-        request = Request(method=Method.GET, endpoint=f"/_api/gharial/{self._name}")
+        encoded_graph = encode_path_param(self._name)
+        request = Request(method=Method.GET, endpoint=f"/_api/gharial/{encoded_graph}")
 
         def response_handler(resp: Response) -> GraphProperties:
             if not resp.is_success:
@@ -135,9 +137,10 @@ class Graph(Generic[T, U, V]):
         References:
             - `list-vertex-collections <https://docs.arango.ai/arangodb/stable/develop/http-api/graphs/named-graphs/#list-vertex-collections>`__
         """  # noqa: E501
+        encoded_graph = encode_path_param(self._name)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/gharial/{self._name}/vertex",
+            endpoint=f"/_api/gharial/{encoded_graph}/vertex",
         )
 
         def response_handler(resp: Response) -> List[str]:
@@ -160,9 +163,10 @@ class Graph(Generic[T, U, V]):
         Raises:
             VertexCollectionListError: If the operation fails.
         """
+        encoded_graph = encode_path_param(self._name)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/gharial/{self._name}/vertex",
+            endpoint=f"/_api/gharial/{encoded_graph}/vertex",
         )
 
         def response_handler(resp: Response) -> bool:
@@ -202,9 +206,10 @@ class Graph(Generic[T, U, V]):
             else:
                 data["options"] = options
 
+        encoded_graph = encode_path_param(self._name)
         request = Request(
             method=Method.POST,
-            endpoint=f"/_api/gharial/{self._name}/vertex",
+            endpoint=f"/_api/gharial/{encoded_graph}/vertex",
             data=self.serializer.dumps(data),
         )
 
@@ -231,9 +236,11 @@ class Graph(Generic[T, U, V]):
         References:
            - `remove-a-vertex-collection <https://docs.arango.ai/arangodb/stable/develop/http-api/graphs/named-graphs/#remove-a-vertex-collection>`__
         """  # noqa: E501
+        encoded_graph = encode_path_param(self._name)
+        encoded_name = encode_path_param(name)
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/gharial/{self._name}/vertex/{name}",
+            endpoint=f"/_api/gharial/{encoded_graph}/vertex/{encoded_name}",
             params={"dropCollection": purge},
         )
 
@@ -506,7 +513,8 @@ class Graph(Generic[T, U, V]):
         Raises:
             EdgeDefinitionListError: If the operation fails.
         """
-        request = Request(method=Method.GET, endpoint=f"/_api/gharial/{self._name}")
+        encoded_graph = encode_path_param(self._name)
+        request = Request(method=Method.GET, endpoint=f"/_api/gharial/{encoded_graph}")
 
         def response_handler(resp: Response) -> Jsons:
             if not resp.is_success:
@@ -529,7 +537,8 @@ class Graph(Generic[T, U, V]):
         Raises:
             EdgeDefinitionListError: If the operation fails.
         """
-        request = Request(method=Method.GET, endpoint=f"/_api/gharial/{self._name}")
+        encoded_graph = encode_path_param(self._name)
+        request = Request(method=Method.GET, endpoint=f"/_api/gharial/{encoded_graph}")
 
         def response_handler(resp: Response) -> bool:
             if not resp.is_success:
@@ -554,9 +563,10 @@ class Graph(Generic[T, U, V]):
         References:
             - `list-edge-collections <https://docs.arango.ai/arangodb/stable/develop/http-api/graphs/named-graphs/#list-edge-collections>`__
         """  # noqa: E501
+        encoded_graph = encode_path_param(self._name)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/gharial/{self._name}/edge",
+            endpoint=f"/_api/gharial/{encoded_graph}/edge",
         )
 
         def response_handler(resp: Response) -> List[str]:
@@ -617,9 +627,10 @@ class Graph(Generic[T, U, V]):
             else:
                 data["options"] = options
 
+        encoded_graph = encode_path_param(self._name)
         request = Request(
             method=Method.POST,
-            endpoint=f"/_api/gharial/{self._name}/edge",
+            endpoint=f"/_api/gharial/{encoded_graph}/edge",
             data=self.serializer.dumps(data),
         )
 
@@ -679,9 +690,11 @@ class Graph(Generic[T, U, V]):
         if drop_collections is not None:
             params["dropCollections"] = drop_collections
 
+        encoded_graph = encode_path_param(self._name)
+        encoded_edge_collection = encode_path_param(edge_collection)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/gharial/{self._name}/edge/{edge_collection}",
+            endpoint=f"/_api/gharial/{encoded_graph}/edge/{encoded_edge_collection}",
             data=self.serializer.dumps(data),
             params=params,
         )
@@ -721,9 +734,11 @@ class Graph(Generic[T, U, V]):
         if wait_for_sync is not None:
             params["waitForSync"] = wait_for_sync
 
+        encoded_graph = encode_path_param(self._name)
+        encoded_name = encode_path_param(name)
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/gharial/{self._name}/edge/{name}",
+            endpoint=f"/_api/gharial/{encoded_graph}/edge/{encoded_name}",
             params=params,
         )
 

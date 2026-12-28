@@ -551,6 +551,10 @@ class JWTSecretReloadError(ArangoServerError):
     """Failed to reload JWT secrets."""
 
 
+class PathParameterError(ArangoClientError):
+    """Value cannot be used in a request path."""
+
+
 class PermissionGetError(ArangoServerError):
     """Failed to retrieve user permission."""
 

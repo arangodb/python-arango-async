@@ -41,6 +41,7 @@ from arangoasync.exceptions import (
     IndexGetError,
     IndexListError,
     IndexLoadError,
+    PathParameterError,
     SortValidationError,
 )
 from arangoasync.executor import ApiExecutor, DefaultApiExecutor, NonAsyncExecutor
@@ -58,6 +59,7 @@ from arangoasync.typings import (
     Params,
     RequestHeaders,
 )
+from arangoasync.utils import encode_path_param
 
 T = TypeVar("T")  # Serializer type
 U = TypeVar("U")  # Deserializer loads
@@ -193,6 +195,44 @@ class Collection(Generic[T, U, V]):
             doc_id = self._extract_id(document, validate)
 
         return doc_id
+
+    def _encode_id(self, doc_id: str) -> str:
+        """Encode the document ID for use in a request path.
+
+        Args:
+            doc_id (str): Verified document ID.
+
+        Returns:
+            str: Document ID with collection name and key percent-encoded.
+
+        Raises:
+            DocumentParseError: On bad document key.
+        """
+        name = encode_path_param(self.name)
+        try:
+            key = encode_path_param(doc_id[len(self._id_prefix) :])
+        except PathParameterError:
+            raise DocumentParseError(f'Bad document key in document ID "{doc_id}"')
+        return f"{name}/{key}"
+
+    def _encode_index_id(self, index_id: str | int) -> str:
+        """Encode the index ID for use in a request path.
+
+        Args:
+            index_id (str | int): Full index ID or just the index number.
+
+        Returns:
+            str: Full index ID with collection name and index number percent-encoded.
+
+        Raises:
+            PathParameterError: On bad collection name or index number.
+        """
+        name, sep, number = str(index_id).partition("/")
+        if not sep:
+            name, number = self.name, name
+        encoded_name = encode_path_param(name)
+        encoded_number = encode_path_param(number)
+        return f"{encoded_name}/{encoded_number}"
 
     @staticmethod
     def _build_attribute_expression(field: str, prefix: str, bind_vars: Json) -> str:
@@ -401,14 +441,10 @@ class Collection(Generic[T, U, V]):
         References:
             `get-an-index <https://docs.arango.ai/arangodb/stable/develop/http-api/indexes/#get-an-index>`__
         """  # noqa: E501
-        if isinstance(id, int):
-            full_id = f"{self._name}/{id}"
-        else:
-            full_id = id if "/" in id else f"{self._name}/{id}"
-
+        encoded_index_id = self._encode_index_id(id)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/index/{full_id}",
+            endpoint=f"/_api/index/{encoded_index_id}",
         )
 
         def response_handler(resp: Response) -> IndexProperties:
@@ -480,14 +516,10 @@ class Collection(Generic[T, U, V]):
         References:
             - `delete-an-index <https://docs.arango.ai/arangodb/stable/develop/http-api/indexes/#delete-an-index>`__
         """  # noqa: E501
-        if isinstance(id, int):
-            full_id = f"{self._name}/{id}"
-        else:
-            full_id = id if "/" in id else f"{self._name}/{id}"
-
+        encoded_index_id = self._encode_index_id(id)
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/index/{full_id}",
+            endpoint=f"/_api/index/{encoded_index_id}",
         )
 
         def response_handler(resp: Response) -> bool:
@@ -511,9 +543,10 @@ class Collection(Generic[T, U, V]):
         References:
             - `load-collection-indexes-into-memory <https://docs.arango.ai/arangodb/stable/develop/http-api/collections/#load-collection-indexes-into-memory>`__
         """  # noqa: E501
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/collection/{self._name}/loadIndexesIntoMemory",
+            endpoint=f"/_api/collection/{encoded_name}/loadIndexesIntoMemory",
         )
 
         def response_handler(resp: Response) -> bool:
@@ -532,9 +565,10 @@ class Collection(Generic[T, U, V]):
         References:
             - `recalculate-the-document-count-of-a-collection <https://docs.arango.ai/arangodb/stable/develop/http-api/collections/#recalculate-the-document-count-of-a-collection>`__
         """  # noqa: E501
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/collection/{self.name}/recalculateCount",
+            endpoint=f"/_api/collection/{encoded_name}/recalculateCount",
         )
 
         def response_handler(resp: Response) -> None:
@@ -555,9 +589,10 @@ class Collection(Generic[T, U, V]):
         References:
             - `get-the-properties-of-a-collection <https://docs.arango.ai/arangodb/stable/develop/http-api/collections/#get-the-properties-of-a-collection>`__
         """  # noqa: E501
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/collection/{self.name}/properties",
+            endpoint=f"/_api/collection/{encoded_name}/properties",
         )
 
         def response_handler(resp: Response) -> CollectionProperties:
@@ -621,9 +656,10 @@ class Collection(Generic[T, U, V]):
             data["waitForSync"] = wait_for_sync
         if write_concern is not None:
             data["writeConcern"] = write_concern
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/collection/{self.name}/properties",
+            endpoint=f"/_api/collection/{encoded_name}/properties",
             data=self.serializer.dumps(data),
         )
 
@@ -654,9 +690,10 @@ class Collection(Generic[T, U, V]):
             - `rename-a-collection <https://docs.arango.ai/arangodb/stable/develop/http-api/collections/#rename-a-collection>`__
         """  # noqa: E501
         data: Json = {"name": new_name}
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/collection/{self.name}/rename",
+            endpoint=f"/_api/collection/{encoded_name}/rename",
             data=self.serializer.dumps(data),
         )
 
@@ -680,9 +717,10 @@ class Collection(Generic[T, U, V]):
         References:
             - `compact-a-collection <https://docs.arango.ai/arangodb/stable/develop/http-api/collections/#compact-a-collection>`__
         """  # noqa: E501
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/collection/{self.name}/compact",
+            endpoint=f"/_api/collection/{encoded_name}/compact",
         )
 
         def response_handler(resp: Response) -> CollectionInfo:
@@ -719,9 +757,10 @@ class Collection(Generic[T, U, V]):
         if compact is not None:
             params["compact"] = compact
 
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/collection/{self.name}/truncate",
+            endpoint=f"/_api/collection/{encoded_name}/truncate",
             params=params,
         )
 
@@ -743,8 +782,9 @@ class Collection(Generic[T, U, V]):
         References:
             - `get-the-document-count-of-a-collection <https://docs.arango.ai/arangodb/stable/develop/http-api/collections/#get-the-document-count-of-a-collection>`__
         """  # noqa: E501
+        encoded_name = encode_path_param(self.name)
         request = Request(
-            method=Method.GET, endpoint=f"/_api/collection/{self.name}/count"
+            method=Method.GET, endpoint=f"/_api/collection/{encoded_name}/count"
         )
 
         def response_handler(resp: Response) -> int:
@@ -767,9 +807,10 @@ class Collection(Generic[T, U, V]):
         References:
             - `get-the-collection-statistics <https://docs.arango.ai/arangodb/stable/develop/http-api/collections/#get-the-collection-statistics>`__
         """  # noqa: E501
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/collection/{self.name}/figures",
+            endpoint=f"/_api/collection/{encoded_name}/figures",
         )
 
         def response_handler(resp: Response) -> CollectionStatistics:
@@ -797,9 +838,10 @@ class Collection(Generic[T, U, V]):
         References:
             - `get-the-responsible-shard-for-a-document <https://docs.arango.ai/arangodb/stable/develop/http-api/collections/#get-the-responsible-shard-for-a-document>`__
         """  # noqa: E501
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/collection/{self.name}/responsibleShard",
+            endpoint=f"/_api/collection/{encoded_name}/responsibleShard",
             data=self.serializer.dumps(document),
         )
 
@@ -833,9 +875,10 @@ class Collection(Generic[T, U, V]):
         if details is not None:
             params["details"] = details
 
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/collection/{self.name}/shards",
+            endpoint=f"/_api/collection/{encoded_name}/shards",
             params=params,
         )
 
@@ -858,9 +901,10 @@ class Collection(Generic[T, U, V]):
         References:
             - `get-the-collection-revision-id <https://docs.arango.ai/arangodb/stable/develop/http-api/collections/#get-the-collection-revision-id>`__
         """  # noqa: E501
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/collection/{self.name}/revision",
+            endpoint=f"/_api/collection/{encoded_name}/revision",
         )
 
         def response_handler(resp: Response) -> str:
@@ -894,9 +938,10 @@ class Collection(Generic[T, U, V]):
         if with_data is not None:
             params["withData"] = with_data
 
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/collection/{self.name}/checksum",
+            endpoint=f"/_api/collection/{encoded_name}/checksum",
             params=params,
         )
 
@@ -945,9 +990,10 @@ class Collection(Generic[T, U, V]):
         if if_none_match is not None:
             headers["If-None-Match"] = if_none_match
 
+        encoded_handle = self._encode_id(handle)
         request = Request(
             method=Method.HEAD,
-            endpoint=f"/_api/document/{handle}",
+            endpoint=f"/_api/document/{encoded_handle}",
             headers=headers,
         )
 
@@ -1003,9 +1049,10 @@ class Collection(Generic[T, U, V]):
             else:
                 headers["x-arango-allow-dirty-read"] = "false"
 
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/document/{self.name}",
+            endpoint=f"/_api/document/{encoded_name}",
             params=params,
             headers=headers,
             data=self._doc_serializer.dumps(documents),
@@ -1356,9 +1403,10 @@ class Collection(Generic[T, U, V]):
         if version_attribute is not None:
             params["versionAttribute"] = version_attribute
 
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.POST,
-            endpoint=f"/_api/document/{self.name}",
+            endpoint=f"/_api/document/{encoded_name}",
             data=self._doc_serializer.dumps(documents),
             params=params,
         )
@@ -1440,9 +1488,10 @@ class Collection(Generic[T, U, V]):
         if version_attribute is not None:
             params["versionAttribute"] = version_attribute
 
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/document/{self.name}",
+            endpoint=f"/_api/document/{encoded_name}",
             data=self._doc_serializer.dumps(documents),
             params=params,
         )
@@ -1537,9 +1586,10 @@ class Collection(Generic[T, U, V]):
         if version_attribute is not None:
             params["versionAttribute"] = version_attribute
 
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.PATCH,
-            endpoint=f"/_api/document/{self.name}",
+            endpoint=f"/_api/document/{encoded_name}",
             data=self._doc_serializer.dumps(documents),
             params=params,
         )
@@ -1611,9 +1661,10 @@ class Collection(Generic[T, U, V]):
         if refill_index_caches is not None:
             params["refillIndexCaches"] = refill_index_caches
 
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/document/{self.name}",
+            endpoint=f"/_api/document/{encoded_name}",
             data=self._doc_serializer.dumps(documents),
             params=params,
         )
@@ -1791,9 +1842,10 @@ class StandardCollection(Collection[T, U, V]):
         if if_none_match is not None:
             headers["If-None-Match"] = if_none_match
 
+        encoded_handle = self._encode_id(handle)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/document/{handle}",
+            endpoint=f"/_api/document/{encoded_handle}",
             headers=headers,
         )
 
@@ -1894,9 +1946,10 @@ class StandardCollection(Collection[T, U, V]):
         if version_attribute is not None:
             params["versionAttribute"] = version_attribute
 
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.POST,
-            endpoint=f"/_api/document/{self._name}",
+            endpoint=f"/_api/document/{encoded_name}",
             params=params,
             data=self._doc_serializer.dumps(document),
         )
@@ -1998,9 +2051,10 @@ class StandardCollection(Collection[T, U, V]):
         if if_match is not None:
             headers["If-Match"] = if_match
 
+        encoded_doc_id = self._encode_id(self._extract_id(cast(Json, document)))
         request = Request(
             method=Method.PATCH,
-            endpoint=f"/_api/document/{self._extract_id(cast(Json, document))}",
+            endpoint=f"/_api/document/{encoded_doc_id}",
             params=params,
             headers=headers,
             data=self._doc_serializer.dumps(document),
@@ -2088,9 +2142,10 @@ class StandardCollection(Collection[T, U, V]):
         if if_match is not None:
             headers["If-Match"] = if_match
 
+        encoded_doc_id = self._encode_id(self._extract_id(cast(Json, document)))
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/document/{self._extract_id(cast(Json, document))}",
+            endpoint=f"/_api/document/{encoded_doc_id}",
             params=params,
             headers=headers,
             data=self._doc_serializer.dumps(document),
@@ -2174,9 +2229,10 @@ class StandardCollection(Collection[T, U, V]):
         if if_match is not None:
             headers["If-Match"] = if_match
 
+        encoded_handle = self._encode_id(handle)
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/document/{handle}",
+            endpoint=f"/_api/document/{encoded_handle}",
             params=params,
             headers=headers,
         )
@@ -2295,9 +2351,11 @@ class VertexCollection(Collection[T, U, V]):
         if rev is not None:
             params["rev"] = rev
 
+        encoded_graph = encode_path_param(self._graph)
+        encoded_handle = self._encode_id(handle)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/gharial/{self._graph}/vertex/{handle}",
+            endpoint=f"/_api/gharial/{encoded_graph}/vertex/{encoded_handle}",
             headers=headers,
             params=params,
         )
@@ -2354,9 +2412,11 @@ class VertexCollection(Collection[T, U, V]):
         if return_new is not None:
             params["returnNew"] = return_new
 
+        encoded_graph = encode_path_param(self._graph)
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.POST,
-            endpoint=f"/_api/gharial/{self._graph}/vertex/{self.name}",
+            endpoint=f"/_api/gharial/{encoded_graph}/vertex/{encoded_name}",
             params=params,
             data=self._doc_serializer.dumps(vertex),
         )
@@ -2424,10 +2484,11 @@ class VertexCollection(Collection[T, U, V]):
         if if_match is not None:
             headers["If-Match"] = if_match
 
+        encoded_graph = encode_path_param(self._graph)
+        encoded_vertex_id = self._encode_id(self._get_doc_id(cast(Json, vertex)))
         request = Request(
             method=Method.PATCH,
-            endpoint=f"/_api/gharial/{self._graph}/vertex/"
-            f"{self._get_doc_id(cast(Json, vertex))}",
+            endpoint=f"/_api/gharial/{encoded_graph}/vertex/{encoded_vertex_id}",
             params=params,
             headers=headers,
             data=self._doc_serializer.dumps(vertex),
@@ -2499,10 +2560,11 @@ class VertexCollection(Collection[T, U, V]):
         if if_match is not None:
             headers["If-Match"] = if_match
 
+        encoded_graph = encode_path_param(self._graph)
+        encoded_vertex_id = self._encode_id(self._get_doc_id(cast(Json, vertex)))
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/gharial/{self._graph}/vertex/"
-            f"{self._get_doc_id(cast(Json, vertex))}",
+            endpoint=f"/_api/gharial/{encoded_graph}/vertex/{encoded_vertex_id}",
             params=params,
             headers=headers,
             data=self._doc_serializer.dumps(vertex),
@@ -2567,10 +2629,11 @@ class VertexCollection(Collection[T, U, V]):
         if if_match is not None:
             headers["If-Match"] = if_match
 
+        encoded_graph = encode_path_param(self._graph)
+        encoded_vertex_id = self._encode_id(self._get_doc_id(cast(Json, vertex)))
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/gharial/{self._graph}/vertex/"
-            f"{self._get_doc_id(cast(Json, vertex))}",
+            endpoint=f"/_api/gharial/{encoded_graph}/vertex/{encoded_vertex_id}",
             params=params,
             headers=headers,
         )
@@ -2694,9 +2757,11 @@ class EdgeCollection(Collection[T, U, V]):
         if rev is not None:
             params["rev"] = rev
 
+        encoded_graph = encode_path_param(self._graph)
+        encoded_handle = self._encode_id(handle)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/gharial/{self._graph}/edge/{handle}",
+            endpoint=f"/_api/gharial/{encoded_graph}/edge/{encoded_handle}",
             headers=headers,
             params=params,
         )
@@ -2754,9 +2819,11 @@ class EdgeCollection(Collection[T, U, V]):
         if return_new is not None:
             params["returnNew"] = return_new
 
+        encoded_graph = encode_path_param(self._graph)
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.POST,
-            endpoint=f"/_api/gharial/{self._graph}/edge/{self.name}",
+            endpoint=f"/_api/gharial/{encoded_graph}/edge/{encoded_name}",
             params=params,
             data=self._doc_serializer.dumps(edge),
         )
@@ -2828,10 +2895,11 @@ class EdgeCollection(Collection[T, U, V]):
         if if_match is not None:
             headers["If-Match"] = if_match
 
+        encoded_graph = encode_path_param(self._graph)
+        encoded_edge_id = self._encode_id(self._get_doc_id(cast(Json, edge)))
         request = Request(
             method=Method.PATCH,
-            endpoint=f"/_api/gharial/{self._graph}/edge/"
-            f"{self._get_doc_id(cast(Json, edge))}",
+            endpoint=f"/_api/gharial/{encoded_graph}/edge/{encoded_edge_id}",
             params=params,
             headers=headers,
             data=self._doc_serializer.dumps(edge),
@@ -2907,10 +2975,11 @@ class EdgeCollection(Collection[T, U, V]):
         if if_match is not None:
             headers["If-Match"] = if_match
 
+        encoded_graph = encode_path_param(self._graph)
+        encoded_edge_id = self._encode_id(self._get_doc_id(cast(Json, edge)))
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/gharial/{self._graph}/edge/"
-            f"{self._get_doc_id(cast(Json, edge))}",
+            endpoint=f"/_api/gharial/{encoded_graph}/edge/{encoded_edge_id}",
             params=params,
             headers=headers,
             data=self._doc_serializer.dumps(edge),
@@ -2978,10 +3047,11 @@ class EdgeCollection(Collection[T, U, V]):
         if if_match is not None:
             headers["If-Match"] = if_match
 
+        encoded_graph = encode_path_param(self._graph)
+        encoded_edge_id = self._encode_id(self._get_doc_id(cast(Json, edge)))
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/gharial/{self._graph}/edge/"
-            f"{self._get_doc_id(cast(Json, edge))}",
+            endpoint=f"/_api/gharial/{encoded_graph}/edge/{encoded_edge_id}",
             params=params,
             headers=headers,
         )
@@ -3041,9 +3111,10 @@ class EdgeCollection(Collection[T, U, V]):
                 "true" if allow_dirty_read else "false"
             )
 
+        encoded_name = encode_path_param(self.name)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/edges/{self._name}",
+            endpoint=f"/_api/edges/{encoded_name}",
             params=params,
             headers=headers,
         )
