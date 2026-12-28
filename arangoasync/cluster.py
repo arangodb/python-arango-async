@@ -17,6 +17,7 @@ from arangoasync.response import Response
 from arangoasync.result import Result
 from arangoasync.serialization import Deserializer, Serializer
 from arangoasync.typings import Json, Jsons, Params
+from arangoasync.utils import encode_path_param
 
 
 class Cluster:
@@ -218,9 +219,10 @@ class Cluster:
         References:
            - `get-the-maintenance-status-of-a-db-server <https://docs.arango.ai/arangodb/stable/develop/http-api/cluster/#get-the-maintenance-status-of-a-db-server>`__
         """  # noqa: E501
+        encoded_server_id = encode_path_param(server_id)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_admin/cluster/maintenance/{server_id}",
+            endpoint=f"/_admin/cluster/maintenance/{encoded_server_id}",
             prefix_needed=False,
         )
 
@@ -252,9 +254,10 @@ class Cluster:
         if timeout is not None:
             data["timeout"] = timeout
 
+        encoded_server_id = encode_path_param(server_id)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_admin/cluster/maintenance/{server_id}",
+            endpoint=f"/_admin/cluster/maintenance/{encoded_server_id}",
             prefix_needed=False,
             data=self.serializer.dumps(data),
         )

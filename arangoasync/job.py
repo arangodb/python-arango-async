@@ -14,6 +14,7 @@ from arangoasync.exceptions import (
 )
 from arangoasync.request import Method, Request
 from arangoasync.response import Response
+from arangoasync.utils import encode_path_param
 
 T = TypeVar("T")
 
@@ -70,7 +71,8 @@ class AsyncJob(Generic[T]):
         References:
             - `list-async-jobs-by-status-or-get-the-status-of-specific-job <https://docs.arango.ai/arangodb/stable/develop/http-api/jobs/#list-async-jobs-by-status-or-get-the-status-of-specific-job>`__
         """  # noqa: E501
-        request = Request(method=Method.GET, endpoint=f"/_api/job/{self._id}")
+        encoded_id = encode_path_param(self._id)
+        request = Request(method=Method.GET, endpoint=f"/_api/job/{encoded_id}")
         response = await self._conn.send_request(request)
 
         if response.is_success:
@@ -103,7 +105,8 @@ class AsyncJob(Generic[T]):
         References:
             - `get-the-results-of-an-async-job <https://docs.arango.ai/arangodb/stable/develop/http-api/jobs/#get-the-results-of-an-async-job>`__
         """  # noqa: E501
-        request = Request(method=Method.PUT, endpoint=f"/_api/job/{self._id}")
+        encoded_id = encode_path_param(self._id)
+        request = Request(method=Method.PUT, endpoint=f"/_api/job/{encoded_id}")
         response = await self._conn.send_request(request)
 
         if (
@@ -144,7 +147,8 @@ class AsyncJob(Generic[T]):
         References:
             - `cancel-an-async-job <https://docs.arango.ai/arangodb/stable/develop/http-api/jobs/#cancel-an-async-job>`__
         """  # noqa: E501
-        request = Request(method=Method.PUT, endpoint=f"/_api/job/{self._id}/cancel")
+        encoded_id = encode_path_param(self._id)
+        request = Request(method=Method.PUT, endpoint=f"/_api/job/{encoded_id}/cancel")
         response = await self._conn.send_request(request)
 
         if response.is_success:
@@ -175,7 +179,8 @@ class AsyncJob(Generic[T]):
         References:
             - `delete-async-job-results <https://docs.arango.ai/arangodb/stable/develop/http-api/jobs/#delete-async-job-results>`__
         """  # noqa: E501
-        request = Request(method=Method.DELETE, endpoint=f"/_api/job/{self._id}")
+        encoded_id = encode_path_param(self._id)
+        request = Request(method=Method.DELETE, endpoint=f"/_api/job/{encoded_id}")
         resp = await self._conn.send_request(request)
 
         if resp.is_success:

@@ -110,6 +110,12 @@ response details.
             # Only the error message is set.
             print(err.message)
 
+Names, IDs and document keys are percent-encoded before they are placed in the
+request path, so pass them as they are, without encoding them first. Values that
+are empty, ``.`` or ``..`` cannot be used in a path. They raise
+:class:`arangoasync.exceptions.DocumentParseError` for document keys and
+:class:`arangoasync.exceptions.PathParameterError` for everything else.
+
 Exceptions
 ==========
 

@@ -123,6 +123,7 @@ from arangoasync.typings import (
     ServerStatusInformation,
     UserInfo,
 )
+from arangoasync.utils import encode_path_param
 
 T = TypeVar("T")
 U = TypeVar("U")
@@ -483,7 +484,10 @@ class Database:
         References:
             - `drop-a-database <https://docs.arango.ai/arangodb/stable/develop/http-api/databases/#drop-a-database>`__
         """  # noqa: E501
-        request = Request(method=Method.DELETE, endpoint=f"/_api/database/{name}")
+        encoded_name = encode_path_param(name)
+        request = Request(
+            method=Method.DELETE, endpoint=f"/_api/database/{encoded_name}"
+        )
 
         def response_handler(resp: Response) -> bool:
             if resp.is_success:
@@ -568,7 +572,10 @@ class Database:
         Raises:
             CollectionListError: If retrieval fails.
         """
-        request = Request(method=Method.GET, endpoint=f"/_api/collection/{name}")
+        encoded_name = encode_path_param(name)
+        request = Request(
+            method=Method.GET, endpoint=f"/_api/collection/{encoded_name}"
+        )
 
         def response_handler(resp: Response) -> bool:
             if resp.is_success:
@@ -762,9 +769,10 @@ class Database:
         if is_system is not None:
             params["isSystem"] = is_system
 
+        encoded_name = encode_path_param(name)
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/collection/{name}",
+            endpoint=f"/_api/collection/{encoded_name}",
             params=params,
         )
 
@@ -1182,7 +1190,8 @@ class Database:
         Raises:
             GraphListError: If the operation fails.
         """
-        request = Request(method=Method.GET, endpoint=f"/_api/gharial/{name}")
+        encoded_name = encode_path_param(name)
+        request = Request(method=Method.GET, endpoint=f"/_api/gharial/{encoded_name}")
 
         def response_handler(resp: Response) -> bool:
             if resp.is_success:
@@ -1342,8 +1351,11 @@ class Database:
         if drop_collections is not None:
             params["dropCollections"] = drop_collections
 
+        encoded_name = encode_path_param(name)
         request = Request(
-            method=Method.DELETE, endpoint=f"/_api/gharial/{name}", params=params
+            method=Method.DELETE,
+            endpoint=f"/_api/gharial/{encoded_name}",
+            params=params,
         )
 
         def response_handler(resp: Response) -> bool:
@@ -1371,7 +1383,10 @@ class Database:
             - `read-properties-of-a-view <https://docs.arango.ai/arangodb/stable/develop/http-api/views/search-alias-views/#read-properties-of-a-view>`__
             - `get-the-properties-of-a-view <https://docs.arango.ai/arangodb/stable/develop/http-api/views/arangosearch-views/#get-the-properties-of-a-view>`__
         """  # noqa: E501
-        request = Request(method=Method.GET, endpoint=f"/_api/view/{name}/properties")
+        encoded_name = encode_path_param(name)
+        request = Request(
+            method=Method.GET, endpoint=f"/_api/view/{encoded_name}/properties"
+        )
 
         def response_handler(resp: Response) -> Json:
             if not resp.is_success:
@@ -1396,7 +1411,8 @@ class Database:
             - `get-information-about-a-view <https://docs.arango.ai/arangodb/stable/develop/http-api/views/search-alias-views/#get-information-about-a-view>`_
             - `get-information-about-a-view <https://docs.arango.ai/arangodb/stable/develop/http-api/views/arangosearch-views/#get-information-about-a-view>`__
         """  # noqa: E501
-        request = Request(method=Method.GET, endpoint=f"/_api/view/{name}")
+        encoded_name = encode_path_param(name)
+        request = Request(method=Method.GET, endpoint=f"/_api/view/{encoded_name}")
 
         def response_handler(resp: Response) -> Json:
             if not resp.is_success:
@@ -1485,9 +1501,10 @@ class Database:
             - `replace-the-properties-of-a-search-alias-view <https://docs.arango.ai/arangodb/stable/develop/http-api/views/search-alias-views/#replace-the-properties-of-a-search-alias-view>`__
             - `replace-the-properties-of-an-arangosearch-view <https://docs.arango.ai/arangodb/stable/develop/http-api/views/arangosearch-views/#replace-the-properties-of-an-arangosearch-view>`__
         """  # noqa: E501
+        encoded_name = encode_path_param(name)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/view/{name}/properties",
+            endpoint=f"/_api/view/{encoded_name}/properties",
             data=self.serializer.dumps(properties),
         )
 
@@ -1515,9 +1532,10 @@ class Database:
             - `update-the-properties-of-a-search-alias-view <https://docs.arango.ai/arangodb/stable/develop/http-api/views/search-alias-views/#update-the-properties-of-a-search-alias-view>`__
             - `update-the-properties-of-an-arangosearch-view <https://docs.arango.ai/arangodb/stable/develop/http-api/views/arangosearch-views/#update-the-properties-of-an-arangosearch-view>`__
         """  # noqa: E501
+        encoded_name = encode_path_param(name)
         request = Request(
             method=Method.PATCH,
-            endpoint=f"/_api/view/{name}/properties",
+            endpoint=f"/_api/view/{encoded_name}/properties",
             data=self.serializer.dumps(properties),
         )
 
@@ -1542,9 +1560,10 @@ class Database:
             - `rename-a-view <https://docs.arango.ai/arangodb/stable/develop/http-api/views/search-alias-views/#rename-a-view>`__
             - `rename-a-view <https://docs.arango.ai/arangodb/stable/develop/http-api/views/arangosearch-views/#rename-a-view>`__
         """  # noqa: E501
+        encoded_name = encode_path_param(name)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/view/{name}/rename",
+            endpoint=f"/_api/view/{encoded_name}/rename",
             data=self.serializer.dumps({"name": new_name}),
         )
 
@@ -1575,7 +1594,8 @@ class Database:
             - `drop-a-view <https://docs.arango.ai/arangodb/stable/develop/http-api/views/search-alias-views/#drop-a-view>`__
             - `drop-a-view <https://docs.arango.ai/arangodb/stable/develop/http-api/views/arangosearch-views/#drop-a-view>`__
         """  # noqa: E501
-        request = Request(method=Method.DELETE, endpoint=f"/_api/view/{name}")
+        encoded_name = encode_path_param(name)
+        request = Request(method=Method.DELETE, endpoint=f"/_api/view/{encoded_name}")
 
         def response_handler(resp: Response) -> bool:
             if resp.is_success:
@@ -1620,7 +1640,8 @@ class Database:
         References:
             - `get-an-analyzer-definition <https://docs.arango.ai/arangodb/stable/develop/http-api/analyzers/#get-an-analyzer-definition>`__
         """  # noqa: E501
-        request = Request(method=Method.GET, endpoint=f"/_api/analyzer/{name}")
+        encoded_name = encode_path_param(name)
+        request = Request(method=Method.GET, endpoint=f"/_api/analyzer/{encoded_name}")
 
         def response_handler(resp: Response) -> Json:
             if not resp.is_success:
@@ -1698,9 +1719,10 @@ class Database:
         if force is not None:
             params["force"] = force
 
+        encoded_name = encode_path_param(name)
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/analyzer/{name}",
+            endpoint=f"/_api/analyzer/{encoded_name}",
             params=params,
         )
 
@@ -1725,7 +1747,8 @@ class Database:
         Raises:
             UserListError: If the operation fails.
         """
-        request = Request(method=Method.GET, endpoint=f"/_api/user/{username}")
+        encoded_username = encode_path_param(username)
+        request = Request(method=Method.GET, endpoint=f"/_api/user/{encoded_username}")
 
         def response_handler(resp: Response) -> bool:
             if resp.is_success:
@@ -1751,7 +1774,8 @@ class Database:
         References:
             - `get-a-user` <https://docs.arango.ai/arangodb/stable/develop/http-api/users/#get-a-user>`__
         """  # noqa: E501
-        request = Request(method=Method.GET, endpoint=f"/_api/user/{username}")
+        encoded_username = encode_path_param(username)
+        request = Request(method=Method.GET, endpoint=f"/_api/user/{encoded_username}")
 
         def response_handler(resp: Response) -> UserInfo:
             if not resp.is_success:
@@ -1861,9 +1885,10 @@ class Database:
             raise ValueError("Username is required.")
 
         data: Json = user.format(UserInfo.user_management_formatter)
+        encoded_username = encode_path_param(user.user)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/user/{user.user}",
+            endpoint=f"/_api/user/{encoded_username}",
             data=self.serializer.dumps(data),
         )
 
@@ -1901,9 +1926,10 @@ class Database:
                 raise ValueError("Username is required.")
 
         data: Json = user.format(UserInfo.user_management_formatter)
+        encoded_username = encode_path_param(user.user)
         request = Request(
             method=Method.PATCH,
-            endpoint=f"/_api/user/{user.user}",
+            endpoint=f"/_api/user/{encoded_username}",
             data=self.serializer.dumps(data),
         )
 
@@ -1940,7 +1966,10 @@ class Database:
         References:
             - `remove-a-user <https://docs.arango.ai/arangodb/stable/develop/http-api/users/#remove-a-user>`__
         """  # noqa: E501
-        request = Request(method=Method.DELETE, endpoint=f"/_api/user/{username}")
+        encoded_username = encode_path_param(username)
+        request = Request(
+            method=Method.DELETE, endpoint=f"/_api/user/{encoded_username}"
+        )
 
         def response_handler(resp: Response) -> bool:
             if resp.is_success:
@@ -1968,9 +1997,10 @@ class Database:
         References:
             - `list-a-users-accessible-databases <https://docs.arango.ai/arangodb/stable/develop/http-api/users/#list-a-users-accessible-databases>`__
         """  # noqa: 501
+        encoded_username = encode_path_param(username)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/user/{username}/database",
+            endpoint=f"/_api/user/{encoded_username}/database",
             params={"full": full},
         )
 
@@ -2005,9 +2035,12 @@ class Database:
             - `get-a-users-database-access-level <https://docs.arango.ai/arangodb/stable/develop/http-api/users/#get-a-users-database-access-level>`__
             - `get-a-users-collection-access-level <https://docs.arango.ai/arangodb/stable/develop/http-api/users/#get-a-users-collection-access-level>`__
         """  # noqa: 501
-        endpoint = f"/_api/user/{username}/database/{database}"
+        encoded_username = encode_path_param(username)
+        encoded_database = encode_path_param(database)
+        endpoint = f"/_api/user/{encoded_username}/database/{encoded_database}"
         if collection is not None:
-            endpoint += f"/{collection}"
+            encoded_collection = encode_path_param(collection)
+            endpoint += f"/{encoded_collection}"
         request = Request(method=Method.GET, endpoint=endpoint)
 
         def response_handler(resp: Response) -> str:
@@ -2046,9 +2079,12 @@ class Database:
             - `set-a-users-database-access-level <https://docs.arango.ai/arangodb/stable/develop/http-api/users/#set-a-users-database-access-level>`__
             - `set-a-users-collection-access-level <https://docs.arango.ai/arangodb/stable/develop/http-api/users/#set-a-users-collection-access-level>`__
         """  # noqa: E501
-        endpoint = f"/_api/user/{username}/database/{database}"
+        encoded_username = encode_path_param(username)
+        encoded_database = encode_path_param(database)
+        endpoint = f"/_api/user/{encoded_username}/database/{encoded_database}"
         if collection is not None:
-            endpoint += f"/{collection}"
+            encoded_collection = encode_path_param(collection)
+            endpoint += f"/{encoded_collection}"
 
         request = Request(
             method=Method.PUT,
@@ -2091,9 +2127,12 @@ class Database:
             - `clear-a-users-database-access-level <https://docs.arango.ai/arangodb/stable/develop/http-api/users/#clear-a-users-database-access-level>`__
             - `clear-a-users-collection-access-level <https://docs.arango.ai/arangodb/stable/develop/http-api/users/#clear-a-users-collection-access-level>`__
         """  # noqa: E501
-        endpoint = f"/_api/user/{username}/database/{database}"
+        encoded_username = encode_path_param(username)
+        encoded_database = encode_path_param(database)
+        endpoint = f"/_api/user/{encoded_username}/database/{encoded_database}"
         if collection is not None:
-            endpoint += f"/{collection}"
+            encoded_collection = encode_path_param(collection)
+            endpoint += f"/{encoded_collection}"
 
         request = Request(
             method=Method.DELETE,
@@ -2183,9 +2222,10 @@ class Database:
             "valid_until": valid_until,
         }
 
+        encoded_user = encode_path_param(user)
         request = Request(
             method=Method.POST,
-            endpoint=f"/_api/token/{user}",
+            endpoint=f"/_api/token/{encoded_user}",
             data=self.serializer.dumps(data),
         )
 
@@ -2210,8 +2250,11 @@ class Database:
         References:
             - `delete-an-access-token <https://docs.arango.ai/arangodb/arangodb/stable/develop/http-api/authentication/#delete-an-access-token>`__
         """  # noqa: E501
+        encoded_user = encode_path_param(user)
+        encoded_token_id = encode_path_param(token_id)
         request = Request(
-            method=Method.DELETE, endpoint=f"/_api/token/{user}/{token_id}"
+            method=Method.DELETE,
+            endpoint=f"/_api/token/{encoded_user}/{encoded_token_id}",
         )
 
         def response_handler(resp: Response) -> None:
@@ -2235,7 +2278,8 @@ class Database:
         References:
             - `list-all-access-tokens <https://docs.arango.ai/arangodb/arangodb/stable/develop/http-api/authentication/#list-all-access-tokens>`__
         """  # noqa: E501
-        request = Request(method=Method.GET, endpoint=f"/_api/token/{user}")
+        encoded_user = encode_path_param(user)
+        request = Request(method=Method.GET, endpoint=f"/_api/token/{encoded_user}")
 
         def response_handler(resp: Response) -> Jsons:
             if not resp.is_success:
@@ -2488,7 +2532,8 @@ class Database:
         References:
             - `get-a-task <https://docs.arango.ai/arangodb/stable/develop/http-api/tasks/#get-a-task>`__
         """  # noqa: E501
-        request = Request(method=Method.GET, endpoint=f"/_api/tasks/{task_id}")
+        encoded_task_id = encode_path_param(task_id)
+        request = Request(method=Method.GET, endpoint=f"/_api/tasks/{encoded_task_id}")
 
         def response_handler(resp: Response) -> Json:
             if not resp.is_success:
@@ -2549,9 +2594,10 @@ class Database:
                 data=self.serializer.dumps(data),
             )
         else:
+            encoded_task_id = encode_path_param(task_id)
             request = Request(
                 method=Method.PUT,
-                endpoint=f"/_api/tasks/{task_id}",
+                endpoint=f"/_api/tasks/{encoded_task_id}",
                 data=self.serializer.dumps(data),
             )
 
@@ -2588,7 +2634,10 @@ class Database:
         References:
             - `delete-a-task <https://docs.arango.ai/arangodb/stable/develop/http-api/tasks/#delete-a-task>`__
         """  # noqa: E501
-        request = Request(method=Method.DELETE, endpoint=f"/_api/tasks/{task_id}")
+        encoded_task_id = encode_path_param(task_id)
+        request = Request(
+            method=Method.DELETE, endpoint=f"/_api/tasks/{encoded_task_id}"
+        )
 
         def response_handler(resp: Response) -> bool:
             if resp.is_success:
@@ -3511,8 +3560,9 @@ class StandardDatabase(Database):
         if count is not None:
             params["count"] = count
 
+        encoded_status = encode_path_param(status)
         request = Request(
-            method=Method.GET, endpoint=f"/_api/job/{status}", params=params
+            method=Method.GET, endpoint=f"/_api/job/{encoded_status}", params=params
         )
 
         def response_handler(resp: Response) -> List[str]:
@@ -3595,9 +3645,10 @@ class TransactionDatabase(Database):
         References:
             - `get-the-status-of-a-stream-transaction <https://docs.arango.ai/arangodb/stable/develop/http-api/transactions/stream-transactions/#get-the-status-of-a-stream-transaction>`__
         """  # noqa: E501
+        encoded_transaction_id = encode_path_param(self.transaction_id)
         request = Request(
             method=Method.GET,
-            endpoint=f"/_api/transaction/{self.transaction_id}",
+            endpoint=f"/_api/transaction/{encoded_transaction_id}",
         )
 
         def response_handler(resp: Response) -> str:
@@ -3617,9 +3668,10 @@ class TransactionDatabase(Database):
         References:
             - `commit-a-stream-transaction <https://docs.arango.ai/arangodb/stable/develop/http-api/transactions/stream-transactions/#commit-a-stream-transaction>`__
         """  # noqa: E501
+        encoded_transaction_id = encode_path_param(self.transaction_id)
         request = Request(
             method=Method.PUT,
-            endpoint=f"/_api/transaction/{self.transaction_id}",
+            endpoint=f"/_api/transaction/{encoded_transaction_id}",
         )
 
         def response_handler(resp: Response) -> None:
@@ -3637,9 +3689,10 @@ class TransactionDatabase(Database):
         References:
             - `abort-a-stream-transaction <https://docs.arango.ai/arangodb/stable/develop/http-api/transactions/stream-transactions/#abort-a-stream-transaction>`__
         """  # noqa: E501
+        encoded_transaction_id = encode_path_param(self.transaction_id)
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/transaction/{self.transaction_id}",
+            endpoint=f"/_api/transaction/{encoded_transaction_id}",
         )
 
         def response_handler(resp: Response) -> None:

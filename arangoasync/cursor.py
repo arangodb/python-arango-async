@@ -24,6 +24,7 @@ from arangoasync.typings import (
     QueryExecutionProfile,
     QueryExecutionStats,
 )
+from arangoasync.utils import encode_path_param
 
 
 class Cursor:
@@ -198,9 +199,11 @@ class Cursor:
         if self._id is None:
             raise CursorStateError("Cursor ID is not set")
 
-        endpoint = f"/_api/cursor/{self._id}"
+        encoded_id = encode_path_param(self._id)
+        endpoint = f"/_api/cursor/{encoded_id}"
         if batch_id is not None:
-            endpoint += f"/{batch_id}"
+            encoded_batch_id = encode_path_param(batch_id)
+            endpoint += f"/{encoded_batch_id}"
 
         request = Request(
             method=Method.POST,
@@ -234,9 +237,10 @@ class Cursor:
         if self._id is None:
             return False
 
+        encoded_id = encode_path_param(self._id)
         request = Request(
             method=Method.DELETE,
-            endpoint=f"/_api/cursor/{self._id}",
+            endpoint=f"/_api/cursor/{encoded_id}",
         )
 
         def response_handler(resp: Response) -> bool:

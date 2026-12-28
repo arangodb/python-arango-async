@@ -4,6 +4,7 @@ import pytest
 from packaging import version
 
 from arangoasync.exceptions import (
+    ArangoServerError,
     DocumentDeleteError,
     DocumentGetError,
     DocumentInsertError,
@@ -681,3 +682,47 @@ async def test_document_db_operations(db, bad_db, doc_col, docs):
     assert deleted_doc["old"]["val"] == 200
     with pytest.raises(DocumentDeleteError):
         await bad_db.delete_document(doc)
+
+
+@pytest.mark.asyncio
+async def test_document_key_with_slash(db):
+    """A key containing slashes must not address another collection."""
+    col = await db.create_collection(generate_col_name())
+    other = await db.create_collection(generate_col_name())
+    await other.insert({"_key": "k1", "val": 1})
+    key = f"../{other.name}/k1"
+    doc_id = f"{col.name}/{key}"
+
+    # The server either reports a missing document or refuses the illegal key.
+    for document in [doc_id, {"_key": key}, {"_id": doc_id}]:
+        for func in [col.get, col.has]:
+            try:
+                assert not await func(document)
+            except ArangoServerError as err:
+                assert err.http_code in {400, 404}
+        with pytest.raises(DocumentDeleteError):
+            await col.delete(document)
+
+    for body in [{"_key": key, "val": 2}, {"_id": doc_id, "val": 2}]:
+        with pytest.raises(DocumentUpdateError):
+            await col.update(body)
+        with pytest.raises(DocumentReplaceError):
+            await col.replace(body)
+
+    assert (await other.get("k1"))["val"] == 1
+
+
+@pytest.mark.asyncio
+async def test_document_key_punctuation(doc_col):
+    """Every character permitted in a key must survive the round trip."""
+    key = "a_-:.@()+,=;$!*'%41"
+    await doc_col.insert({"_key": key, "val": 1})
+
+    assert await doc_col.has(key)
+    assert (await doc_col.get(f"{doc_col.name}/{key}"))["val"] == 1
+    await doc_col.update({"_key": key, "val": 2})
+    assert (await doc_col.get({"_key": key}))["val"] == 2
+    await doc_col.replace({"_key": key, "val": 3})
+    assert (await doc_col.get(key))["val"] == 3
+    assert await doc_col.delete(key)
+    assert not await doc_col.has(key)

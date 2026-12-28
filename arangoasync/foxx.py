@@ -31,6 +31,7 @@ from arangoasync.response import Response
 from arangoasync.result import Result
 from arangoasync.serialization import Deserializer, Serializer
 from arangoasync.typings import Json, Jsons, Params, RequestHeaders
+from arangoasync.utils import encode_path_param
 
 
 class Foxx:
@@ -567,9 +568,10 @@ class Foxx:
         References:
            - `run-a-service-script <https://docs.arango.ai/arangodb/stable/develop/http-api/foxx/#run-a-service-script>`__
         """  # noqa: E501
+        encoded_name = encode_path_param(name)
         request = Request(
             method=Method.POST,
-            endpoint=f"/_api/foxx/scripts/{name}",
+            endpoint=f"/_api/foxx/scripts/{encoded_name}",
             params={"mount": mount},
             data=self.serializer.dumps(arg) if arg is not None else None,
         )
